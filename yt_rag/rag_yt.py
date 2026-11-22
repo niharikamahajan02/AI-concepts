@@ -1,61 +1,69 @@
-from langchain_community.document_loaders import TextLoader
-from langchain_huggingface import HuggingFaceEndpoint,ChatHuggingFace
-from langchain_google_genai import ChatGoogleGenerativeAI
-from pathlib import Path
-from dotenv import load_dotenv
-from langchain_core.prompts import PromptTemplate
-from langchain_core.output_parsers import StrOutputParser
-from langchain_text_splitters import CharacterTextSplitter,RecursiveCharacterTextSplitter
-from langchain_community.document_loaders import PyPDFLoader
 
+from dotenv import load_dotenv
 from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_chroma import Chroma
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_core.documents import Document
 
 load_dotenv()
-llm=HuggingFaceEndpoint(
-  repo_id="openai/gpt-oss-120b"
-)
-model = ChatGoogleGenerativeAI(
-    model="gemini-3.8-flash"
-)
 
-#indexing
-video="DsewHeVbL-0"
+
+
+# 1. Indexing
+video = "DsewHeVbL-0"
 
 try:
     ytt_api = YouTubeTranscriptApi()
-
     transcript = ytt_api.fetch(video, languages=["en"])
 
     transcript_list = transcript.to_raw_data()
-    
-    ts=" ".join(chunk["text"] for chunk in transcript_list)
-    print(ts)
+    ts = " ".join(chunk["text"] for chunk in transcript_list)
 
 except TranscriptsDisabled:
-    print("no captions ")
+    print("No captions available")
+    raise SystemExit
 
-#chunking
-splitter=RecursiveCharacterTextSplitter(chunk_size=1000,chunk_overlap=200)
-chunks=splitter.create_documents([ts]) #doc list
-#print(chunks[0])
+# 2. Chunking
+# Manual chunking
+splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+chunks = splitter.create_documents([ts])
 
-#embeddings
+print("Total chunks:", len(chunks))
+
+# 3. Embeddings
 embeddings = GoogleGenerativeAIEmbeddings(
-    model="models/gemini-embedding-001"
+    model="models/gemini-embedding-001",
+    batch_size=80
 )
+# 4. Vector database
 vector_store = Chroma(
     embedding_function=embeddings,
-    persist_directory='my_chroma_db2',
-    collection_name='sample'
+    persist_directory="my_chroma_db2",
+    collection_name="sample"
 )
-print(vector_store)
-vector_store.add_documents(chunks)
-#retriiver
+import time
+
+for i in range(0, len(chunks), 80):
+    batch = chunks[i:i + 80]
+
+    vector_store.add_documents(
+        batch,
+        ids=[f"{video}_{j}" for j in range(i, i + len(batch))]
+    )
+
+    print(f"Added {i + len(batch)}/{len(chunks)}")
+
+    if i + 80 < len(chunks):
+        time.sleep(45)
+
+# 5. Retrieval
 retriever = vector_store.as_retriever(
-    search_type="similarity",                   # <-- This enables MMR
-    search_kwargs={"k": 2} # k = top results, lambda_mult = relevance-diversity balance 0->exact ismilar , 1->show diversity
+    search_type="similarity",
+    search_kwargs={"k": 2}
 )
-ans=retriever.invoke("whats deep mind")
-print(ans)
+
+ans = retriever.invoke("What's DeepMind?")
+
+for doc in ans:
+    print(doc.page_content)
