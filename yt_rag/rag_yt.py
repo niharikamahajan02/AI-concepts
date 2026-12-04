@@ -63,7 +63,7 @@ retriever = vector_store.as_retriever(
     search_kwargs={"k": 2}
 )
 
-ans = retriever.invoke("What's DeepMind?")
-
+ans = retriever.invoke("apple")
+print(ans)
 for doc in ans:
     print(doc.page_content)
