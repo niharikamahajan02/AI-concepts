@@ -21,11 +21,11 @@ llm_with_tools=llm.bind_tools([multiply])
 #not all lmms work with tool binidng 
 
 a1=llm_with_tools.invoke('how are you')
-a2=llm_with_tools.invoke('whats 3 multiplied by 10')
+a2=llm_with_tools.invoke('whats 3 multiplied by 10 ')
 #LLM WOULD NOT ACTUALLY RUN TOOL , IT WPULD RETURN NAME, ARGS OF TOOL ON;Y
 
 #print(a1)
 #print(a2)
 ar=a2.tool_calls[0]['args']
 ans=multiply.invoke(ar)
-print(ans)
+print(ans)              

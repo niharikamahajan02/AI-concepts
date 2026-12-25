@@ -3,10 +3,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-llm=HuggingFaceEndpoint(
-    repo_id="deepseek-ai/DeepSeek-V3-0324",
-    task="text-generation"
+llm = HuggingFaceEndpoint(
+    repo_id="Qwen/Qwen2.5-7B-Instruct",
+    task="text-generation",
+   
+    max_new_tokens=256,
+    temperature=0.1
 )
+
 
 model=ChatHuggingFace(llm=llm)
 
